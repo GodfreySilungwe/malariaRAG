@@ -167,16 +167,27 @@ function App() {
     <div className="app-shell">
       <div className="flag-stripe" aria-hidden="true"><span /><span /><span /></div>
       <header className="institution-header">
-        <div className="institution-lockup">
-          <div className="ministry-mark" aria-hidden="true">MOH</div>
-          <div>
-            <p className="institution-kicker">Government of Malawi · Ministry of Health</p>
-            <p className="institution-name">National Malaria Control Programme</p>
-          </div>
+        <div className="header-left-brand">
+          <img
+            className="ministry-logo"
+            src="https://images.squarespace-cdn.com/content/v1/6400c6d5b210144c542bf21d/47d1a5e4-4dcb-4581-b0c2-656947485ee4/Malawi+MOH+logo.png"
+            alt="Malawi Ministry of Health"
+          />
         </div>
-        <div className={`service-status status-${backendHealth}`} role="status" aria-live="polite">
-          <span className="status-indicator" aria-hidden="true" />
-          <span>{statusLabels[backendHealth]}</span>
+        <div className="institution-lockup">
+          <p className="institution-kicker">Government of Malawi · Ministry of Health</p>
+          <p className="institution-name">National Malaria Control Programme</p>
+        </div>
+        <div className="header-right-brand">
+          <div className={`service-status status-${backendHealth}`} role="status" aria-live="polite">
+            <span className="status-indicator" aria-hidden="true" />
+            <span>{statusLabels[backendHealth]}</span>
+          </div>
+          <img
+            className="zero-malaria-logo"
+            src="https://tse3.mm.bing.net/th/id/OIP.U5Ey-MSaB0sVlipQerMqFQHaHX?r=0&rs=1&pid=ImgDetMain&o=7&rm=3"
+            alt="Zero Malaria Starts with Me"
+          />
         </div>
       </header>
 

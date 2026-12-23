@@ -3,7 +3,6 @@
   --forest-dark: #103b2d;
   --forest-soft: #e7f0e9;
   --red: #bd2f34;
-  --gold: #d7a940;
   --ink: #1d2b26;
   --muted: #62716a;
   --line: #dce4de;
@@ -13,7 +12,10 @@
 }
 
 .app-shell {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   color: var(--ink);
   background:
     radial-gradient(ellipse at 2% 15%, rgba(23, 78, 58, 0.045), transparent 34%),
@@ -29,41 +31,61 @@
   flex: 0 0 5px;
 }
 
-.flag-stripe span:nth-child(1) { background: #171d19; }
+.flag-stripe span:nth-child(1) { background: var(--white); }
 .flag-stripe span:nth-child(2) { background: var(--red); }
 .flag-stripe span:nth-child(3) { background: var(--forest); }
 
 .institution-header {
-  height: 82px;
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 100px;
   padding: 0 clamp(20px, 4vw, 58px);
   background: rgba(255, 255, 255, 0.96);
   border-bottom: 1px solid var(--line);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 2fr) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  column-gap: 18px;
+}
+
+.header-left-brand {
+  min-width: 0;
+  justify-self: start;
 }
 
 .institution-lockup {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 15px;
+  justify-self: center;
+  gap: 4px;
   min-width: 0;
+  text-align: center;
 }
 
-.ministry-mark {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
+.ministry-logo {
+  display: block;
+  width: min(150px, 100%);
+  height: 72px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.header-right-brand {
+  min-width: 0;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.zero-malaria-logo {
+  display: block;
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
   flex: 0 0 auto;
-  border: 1px solid #c9d8cd;
-  border-left: 4px solid var(--forest);
-  color: var(--forest-dark);
-  background: #f3f7f2;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0;
 }
 
 .institution-kicker,
@@ -112,6 +134,7 @@
   width: min(1512px, 100%);
   flex: 1;
   min-height: 0;
+  overflow: hidden;
   margin: 0 auto;
   padding: 24px clamp(16px, 3vw, 42px) 20px;
   display: grid;
@@ -127,6 +150,8 @@
 }
 
 .library-panel {
+  min-height: 0;
+  overflow: hidden;
   padding: 24px 18px 18px;
   display: flex;
   flex-direction: column;
@@ -160,9 +185,15 @@
 }
 
 .document-list {
+  min-height: 0;
+  flex: 1 1 auto;
   margin: 7px 0 0;
   padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
+  scrollbar-gutter: stable;
 }
 
 .document-entry {
@@ -217,7 +248,9 @@
 }
 
 .reference-panel {
-  min-height: 660px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -316,6 +349,8 @@
   min-height: 0;
   flex: 1;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   background:
     radial-gradient(circle at 1px 1px, rgba(33, 75, 53, 0.035) 1px, transparent 0) 0 0 / 22px 22px,
     #fcfdfb;
@@ -343,7 +378,7 @@
   position: absolute;
   left: calc(50% - 22px);
   top: -1px;
-  background: var(--gold);
+  background: var(--red);
 }
 
 .welcome-eyebrow {
@@ -446,7 +481,7 @@
   font-weight: 800;
 }
 
-.person-mark { border-color: #e8d9af; color: #755e28; background: #f7f1df; }
+.person-mark { border-color: #e7c7c8; color: #8d3436; background: #fbefef; }
 
 .message-body {
   max-width: min(100%, 710px);
@@ -461,7 +496,7 @@
 }
 
 .message-body p { margin: 0; white-space: pre-wrap; }
-.message-user .message-body { border-left: 1px solid #dfe7df; border-right: 3px solid #c59c40; background: #f7f7f1; }
+.message-user .message-body { border-left: 1px solid #dfe7df; border-right: 3px solid var(--red); background: #fffafa; }
 .message-error { border-color: #e6c6c7; border-left-color: var(--danger) !important; color: #7d272b; background: #fff8f8; }
 
 .stream-caret {
@@ -645,6 +680,7 @@
 
 .page-footer {
   min-height: 37px;
+  flex: 0 0 auto;
   padding: 8px clamp(20px, 4vw, 58px);
   display: flex;
   align-items: center;
@@ -666,7 +702,7 @@
 
 button:focus-visible,
 input:focus-visible {
-  outline: 3px solid rgba(198, 151, 51, 0.72);
+  outline: 3px solid rgba(189, 47, 52, 0.65);
   outline-offset: 2px;
 }
 
@@ -685,6 +721,11 @@ input:focus-visible {
 }
 
 @media (max-width: 900px) {
+  .institution-header { grid-template-columns: minmax(120px, 1fr) minmax(280px, 2fr) minmax(180px, 1fr); gap: 10px; padding: 0 16px; }
+  .ministry-logo { width: min(130px, 100%); }
+  .header-right-brand { gap: 7px; }
+  .zero-malaria-logo { width: 60px; height: 65px; }
+  .service-status { padding: 7px 8px; gap: 6px; font-size: 10px; }
   .workspace { grid-template-columns: 220px minmax(0, 1fr); gap: 14px; padding: 16px 14px; }
   .library-panel { padding: 20px 14px 14px; }
   .document-entry { min-height: 58px; }
@@ -693,25 +734,27 @@ input:focus-visible {
 }
 
 @media (max-width: 680px) {
-  .institution-header { height: auto; min-height: 72px; padding: 12px 15px; gap: 10px; }
-  .institution-lockup { gap: 10px; }
-  .ministry-mark { width: 38px; height: 38px; }
-  .institution-kicker { font-size: 9px; }
-  .institution-name { max-width: 205px; font-size: 13px; }
-  .service-status { padding: 7px 8px; gap: 6px; font-size: 9px; }
+  .institution-header { min-height: 100px; grid-template-columns: minmax(55px, 1fr) minmax(0, 3fr) minmax(55px, 1fr); padding: 8px 10px 23px; column-gap: 6px; }
+  .ministry-logo { width: 66px; max-width: 100%; height: 54px; object-position: left center; }
+  .institution-lockup { gap: 3px; }
+  .institution-kicker { max-width: 100%; font-size: 8px; }
+  .institution-name { max-width: 230px; font-size: 12px; }
+  .header-right-brand { position: static; flex-direction: column; gap: 0; }
+  .zero-malaria-logo { width: 47px; height: 49px; }
+  .service-status { position: absolute; right: 10px; bottom: 4px; padding: 0; gap: 5px; border: 0; background: transparent; font-size: 8px; }
   .status-indicator { width: 7px; height: 7px; }
-  .workspace { display: flex; flex-direction: column; gap: 12px; padding: 12px 10px; }
-  .library-panel { padding: 15px 14px 10px; }
+  .workspace { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; gap: 10px; padding: 10px; }
+  .library-panel { display: none; }
   .library-heading { padding-bottom: 12px; }
   .library-heading h2 { margin-top: 5px; font-size: 19px; }
   .library-heading > p:last-child { max-width: none; }
-  .document-list { display: grid; grid-auto-columns: minmax(170px, 1fr); grid-auto-flow: column; overflow-x: auto; gap: 8px; margin-top: 9px; padding-bottom: 3px; }
+  .document-list { display: grid; min-height: 0; grid-auto-columns: minmax(170px, 1fr); grid-auto-flow: column; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; gap: 8px; margin-top: 9px; padding-bottom: 3px; }
   .document-entry { min-height: 54px; padding: 7px; border: 1px solid #e5ebe5; }
   .document-marker { width: 26px; height: 30px; }
   .document-title { font-size: 10px; }
   .document-detail { font-size: 9px; }
   .library-footnote { display: none; }
-  .reference-panel { min-height: min(690px, 76vh); flex: 1; }
+  .reference-panel { height: auto; min-height: 0; flex: 1 1 0; }
   .panel-heading { min-height: auto; align-items: flex-start; padding: 19px 16px 16px; gap: 10px; }
   .panel-heading h1 { max-width: 320px; font-size: 25px; }
   .panel-description { font-size: 11px; }
