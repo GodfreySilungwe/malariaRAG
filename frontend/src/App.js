@@ -9,8 +9,25 @@ function App() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [backendHealth, setBackendHealth] = useState('checking');
-  const [showSources, setShowSources] = useState(true);
+  const [showSourceExcerpts, setShowSourceExcerpts] = useState(true);
   const messagesEndRef = useRef(null);
+  const messageSequence = useRef(0);
+
+  const suggestedQuestions = [
+    'What is the first-line treatment for uncomplicated malaria?',
+    'How should severe malaria be managed?',
+    'What malaria prevention is recommended during pregnancy?',
+  ];
+
+  const policyDocuments = [
+    { title: 'Annual Malaria Report to SWAp', detail: '2021' },
+    { title: 'Final Stratification Workshop', detail: '2026' },
+    { title: 'Malaria Communication Strategy', detail: 'Malawi' },
+    { title: 'Malaria Entomological Profile', detail: '2017–2021' },
+    { title: 'Malaria Indicator Survey', detail: 'Malawi · 2021' },
+    { title: 'Malaria Standard Treatment Guidelines', detail: '6th Edition · 2023 draft' },
+    { title: 'Revised Malaria Treatment Guidelines', detail: '5th Edition · 2019' },
+  ];
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -38,33 +55,98 @@ function App() {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    const question = input.trim();
+    if (!question || loading || backendHealth !== 'connected') return;
 
-    // Add user messages
-    const userMessage = { role: 'user', content: input };
+    const userMessage = { role: 'user', content: question };
+    const assistantId = `stream-${Date.now()}-${messageSequence.current++}`;
     setMessages((prev) => [...prev, userMessage]);
+    setMessages((prev) => [...prev, {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+      sources: [],
+      snippets: [],
+      streaming: true,
+      status: 'Searching reference documents',
+    }]);
     setInput('');
     setLoading(true);
 
+    const updateAssistant = (update) => {
+      setMessages((prev) => prev.map((message) => (
+        message.id === assistantId
+          ? { ...message, ...(typeof update === 'function' ? update(message) : update) }
+          : message
+      )));
+    };
+
     try {
-      const response = await axios.post(`${API_URL}/chat`, {
-        question: input,
+      const response = await fetch(`${API_URL}/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question }),
       });
 
-      const { answer, sources, snippets } = response.data;
-      const assistantMessage = {
-        role: 'assistant',
-        content: answer,
-        sources: sources || [],
-        snippets: snippets || [],
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.detail || error.error || 'The service could not complete this request.');
+      }
+      if (!response.body) throw new Error('Streaming is not supported by this browser.');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let streamFinished = false;
+
+      const processEvent = (line) => {
+        if (!line.trim()) return;
+        const event = JSON.parse(line);
+
+        if (event.type === 'status') {
+          updateAssistant({ status: event.message });
+        } else if (event.type === 'token') {
+          updateAssistant((current) => ({ content: `${current.content}${event.text || ''}`, status: '' }));
+        } else if (event.type === 'done') {
+          updateAssistant({
+            content: event.answer || '',
+            sources: event.sources || [],
+            snippets: event.snippets || [],
+            latencyMs: event.latency_ms,
+            streaming: false,
+            status: '',
+          });
+          streamFinished = true;
+        } else if (event.type === 'error') {
+          updateAssistant({
+            isError: true,
+            streamError: event.message || 'The response could not be completed.',
+            sources: event.sources || [],
+            snippets: event.snippets || [],
+            streaming: false,
+            status: '',
+          });
+          streamFinished = true;
+        }
       };
-      setMessages((prev) => [...prev, assistantMessage]);
+
+      while (true) {
+        const { done, value } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        lines.forEach(processEvent);
+        if (done) break;
+      }
+      if (buffer.trim()) processEvent(buffer);
+      if (!streamFinished) throw new Error('The response stream ended unexpectedly. Please try again.');
     } catch (error) {
-      const errorMessage = {
-        role: 'assistant',
-        content: `Error: ${error.response?.data?.error || 'Failed to get response from backend'}`,
-      };
-      setMessages((prev) => [...prev, errorMessage]);
+      updateAssistant({
+        isError: true,
+        streamError: error.message || 'The service could not complete this request. Please try again shortly.',
+        streaming: false,
+        status: '',
+      });
     } finally {
       setLoading(false);
     }
@@ -72,155 +154,176 @@ function App() {
 
   const handleClear = () => {
     setMessages([]);
+    setInput('');
   };
 
-  const getStatusColor = () => {
-    return backendHealth === 'connected'
-      ? '#4ade80'
-      : backendHealth === 'checking'
-      ? '#facc15'
-      : '#ef4444';
+  const statusLabels = {
+    connected: 'Service available',
+    checking: 'Checking service',
+    disconnected: 'Service unavailable',
   };
 
   return (
-    <div className="app">
-      <div className="container">
-        {/* Header */}
-        <header className="header">
-          <div className="header-content">
-            <div className="title-section">
-              <h1>🦟 MalariaAI RAG</h1>
-              <p>Retrieval Augmented Generation System for Malaria Policies</p>
-            </div>
-            <div className="header-controls">
-              <div className="status-indicator">
-                <div
-                  className="status-dot"
-                  style={{ backgroundColor: getStatusColor() }}
-                  title={`Backend: ${backendHealth}`}
-                />
-                <span className="status-text">{backendHealth}</span>
-              </div>
-              <button className="btn-clear" onClick={handleClear}>
-                Clear Chat
-              </button>
-            </div>
+    <div className="app-shell">
+      <div className="flag-stripe" aria-hidden="true"><span /><span /><span /></div>
+      <header className="institution-header">
+        <div className="institution-lockup">
+          <div className="ministry-mark" aria-hidden="true">MOH</div>
+          <div>
+            <p className="institution-kicker">Government of Malawi · Ministry of Health</p>
+            <p className="institution-name">National Malaria Control Programme</p>
           </div>
-        </header>
-
-        {/* Messages Area */}
-        <div className="messages-container">
-          {messages.length === 0 ? (
-            <div className="welcome-message">
-              <h2>Welcome to MalariaAI RAG</h2>
-              <p>Ask questions about malaria policies and get answers backed by documents.</p>
-              <div className="example-questions">
-                <p>Example questions:</p>
-                <ul>
-                  <li>What are the preventive measures for malaria?</li>
-                  <li>What are the treatment protocols for malaria?</li>
-                  <li>What is the epidemiology of malaria?</li>
-                </ul>
-              </div>
-            </div>
-          ) : (
-            messages.map((message, index) => (
-              <div key={index} className={`message message-${message.role}`}>
-                <div className="message-header">
-                  <span className="message-role">
-                    {message.role === 'user' ? '👤 You' : '🤖 Assistant'}
-                  </span>
-                </div>
-                <div className="message-content">{message.content}</div>
-                {message.sources && message.sources.length > 0 && showSources && (
-                  <div className="message-sources">
-                    <div className="sources-card">
-                      <div className="sources-title">Document Cited</div>
-                      <div className="sources-list">
-                        {message.sources.map((source, i) => (
-                          <div key={i} className="source-item">
-                            <span className="source-name">
-                              [{source.id || i + 1}] {source.citation || source.document || `Document ${i + 1}`}
-                            </span>
-                            {source.page_number != null && source.page_number !== undefined && (
-                              <span className="source-page">Page {source.page_number}</span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="sources-card citations-card">
-                      <div className="sources-title">Citations</div>
-                      <div className="sources-list">
-                        {message.sources.map((source, i) => (
-                          <div key={i} className="citation-item">
-                            <div className="citation-label">
-                              <span className="citation-id">[{source.id || i + 1}]</span>
-                              <span className="citation-text">
-                                {source.citation || source.document || `Document ${i + 1}`}
-                              </span>
-                            </div>
-                            {message.snippets && message.snippets[i] && (
-                              <div className="citation-snippet">{message.snippets[i]}</div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-          {loading && (
-            <div className="message message-assistant">
-              <div className="message-header">
-                <span className="message-role">🤖 Assistant</span>
-              </div>
-              <div className="typing-indicator">
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
-            </div>
-          )}
-          <div ref={messagesEndRef} />
         </div>
+        <div className={`service-status status-${backendHealth}`} role="status" aria-live="polite">
+          <span className="status-indicator" aria-hidden="true" />
+          <span>{statusLabels[backendHealth]}</span>
+        </div>
+      </header>
 
-        {/* Settings & Input */}
-        <div className="input-section">
-          <div className="settings">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={showSources}
-                onChange={(e) => setShowSources(e.target.checked)}
-              />
-              Show Sources
-            </label>
+      <main className="workspace">
+        <aside className="library-panel" aria-label="Malaria policy document collection">
+          <div className="library-heading">
+            <p className="section-kicker">REFERENCE COLLECTION</p>
+            <h2>Malaria documents</h2>
+            <p>Policy and programme materials used for responses.</p>
+          </div>
+          <ul className="document-list">
+            {policyDocuments.map((document) => (
+              <li className="document-entry" key={`${document.title}-${document.detail}`}>
+                <span className="document-marker" aria-hidden="true">D</span>
+                <span className="document-copy">
+                  <span className="document-title">{document.title}</span>
+                  <span className="document-detail">{document.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="library-footnote">Responses cite the available reference documents.</p>
+        </aside>
+
+        <section className="reference-panel" aria-label="Malaria policy reference">
+          <div className="panel-heading">
+            <div>
+              <p className="section-kicker">MALARIA POLICY REFERENCE</p>
+              <h1>Find guidance in the documents</h1>
+              <p className="panel-description">Ask about treatment, prevention, diagnosis, or malaria programme guidance.</p>
+            </div>
+            <button className="new-question-button" type="button" onClick={handleClear} disabled={!messages.length && !input}>
+              <span aria-hidden="true">+</span>
+              <span>New question</span>
+            </button>
           </div>
 
-          <form onSubmit={handleSendMessage} className="input-form">
-            <div className="input-wrapper">
+          <div className="conversation-toolbar">
+            <span>{messages.length ? 'REFERENCE NOTES' : 'START A REFERENCE SEARCH'}</span>
+            {messages.some((message) => message.sources?.length) && (
+              <label className="excerpt-toggle">
+                <input
+                  type="checkbox"
+                  checked={showSourceExcerpts}
+                  onChange={(event) => setShowSourceExcerpts(event.target.checked)}
+                />
+                Show source excerpts
+              </label>
+            )}
+          </div>
+
+          <div className="conversation" aria-live="polite">
+            {!messages.length ? (
+              <div className="welcome-state">
+                <div className="welcome-rule" aria-hidden="true"><span /></div>
+                <p className="welcome-eyebrow">MALAWI MALARIA POLICY LIBRARY</p>
+                <h2>What guidance are you looking for?</h2>
+                <p className="welcome-copy">Ask a question and review the cited policy documents alongside the response.</p>
+                <div className="suggestion-list" aria-label="Suggested questions">
+                  {suggestedQuestions.map((question) => (
+                    <button className="suggestion-button" key={question} type="button" onClick={() => setInput(question)}>
+                      <span>{question}</span>
+                      <span className="suggestion-arrow" aria-hidden="true">↗</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="message-list">
+                {messages.map((message, index) => (
+                  <article key={`${message.role}-${index}`} className={`message-row message-${message.role}`}>
+                    <div className="message-ident">
+                      <span className={`message-mark ${message.role === 'user' ? 'person-mark' : 'reference-mark'}`} aria-hidden="true">
+                        {message.role === 'user' ? 'Y' : 'MC'}
+                      </span>
+                      <span>{message.role === 'user' ? 'You' : 'Policy reference'}</span>
+                    </div>
+                    <div className={`message-body${message.isError && !message.content ? ' message-error' : ''}`}>
+                      {(message.content || message.streaming) && (
+                        <p>
+                          {message.content || message.status}
+                          {message.streaming && message.content && <span className="stream-caret" aria-hidden="true" />}
+                        </p>
+                      )}
+                    </div>
+                    {message.streamError && <p className="stream-error" role="alert">{message.streamError}</p>}
+                    {message.sources?.length > 0 && (
+                      <div className="source-section">
+                        <div className="source-section-title">
+                          <span>Sources consulted</span>
+                          <span className="source-count">{message.sources.length}</span>
+                        </div>
+                        <ol className="source-list">
+                          {message.sources.map((source, sourceIndex) => (
+                            <li className="source-entry" key={`${source.id || sourceIndex}-${source.document || source.source}`}>
+                              <div className="source-entry-heading">
+                                <span className="source-number">{source.id || sourceIndex + 1}</span>
+                                <span className="source-entry-name">{source.citation || source.document || `Reference ${sourceIndex + 1}`}</span>
+                                {source.page_number != null && <span className="page-label">Page {source.page_number}</span>}
+                              </div>
+                              {showSourceExcerpts && message.snippets?.[sourceIndex] && (
+                                <p className="source-excerpt">{message.snippets[sourceIndex]}</p>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </article>
+                ))}
+                <div ref={messagesEndRef} />
+              </div>
+            )}
+          </div>
+
+          <div className="composer-area">
+            {backendHealth === 'disconnected' && (
+              <p className="service-notice" role="alert">The reference service is temporarily unavailable. Please try again shortly.</p>
+            )}
+            <form onSubmit={handleSendMessage} className="question-form">
+              <label className="visually-hidden" htmlFor="policy-question">Ask a malaria policy question</label>
               <input
+                id="policy-question"
                 type="text"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask a question about malaria policies..."
-                disabled={loading || backendHealth === 'disconnected'}
+                onChange={(event) => setInput(event.target.value)}
+                placeholder="Ask a question about malaria policy..."
+                disabled={loading || backendHealth !== 'connected'}
               />
               <button
+                className="submit-question"
                 type="submit"
-                disabled={loading || !input.trim() || backendHealth === 'disconnected'}
-                className="btn-send"
+                disabled={loading || !input.trim() || backendHealth !== 'connected'}
+                aria-label="Submit question"
+                title="Submit question"
               >
-                {loading ? '⏳' : '➤'}
+                <span aria-hidden="true">↑</span>
               </button>
-            </div>
-          </form>
-        </div>
-      </div>
+            </form>
+            <p className="guidance-note">For clinical decisions, consult the current official guidance and applicable protocols.</p>
+          </div>
+        </section>
+      </main>
+      <footer className="page-footer">
+        <span>Malawi · Ministry of Health</span>
+        <span>Malaria policy and programme reference</span>
+      </footer>
     </div>
   );
 }

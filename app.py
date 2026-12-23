@@ -1,5 +1,6 @@
 import os
-from flask import Flask, request, jsonify, send_from_directory
+import json
+from flask import Flask, request, jsonify, send_from_directory, Response, stream_with_context
 from flask_cors import CORS
 import malaria_rag
 
@@ -34,6 +35,28 @@ def chat():
     except Exception as error:
         app.logger.exception("Chat request failed")
         return jsonify({"error": "Chat service failed", "detail": str(error)}), 500
+
+
+@app.route("/chat/stream", methods=["POST"])
+def chat_stream():
+    """Stream generated answer chunks followed by source metadata as NDJSON."""
+    payload = request.get_json(silent=True) or {}
+    question = payload.get("question")
+    if not isinstance(question, str) or not question.strip():
+        return jsonify({"error": "question is required"}), 400
+
+    def generate():
+        for event in malaria_rag.stream_answer_and_sources(question.strip()):
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="application/x-ndjson",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.route("/", methods=["GET"])

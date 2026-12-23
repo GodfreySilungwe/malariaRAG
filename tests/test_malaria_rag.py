@@ -120,6 +120,23 @@ class MalariaRAGTests(unittest.TestCase):
             result = malaria_rag.answer_and_sources("What is malaria?")
 
         self.assertEqual(result["answer"], "Answer [1] with citations.")
+
+    @patch('malaria_rag.retrieve_docs_with_scores')
+    def test_stream_answer_and_sources_emits_text_chunks_and_sources(self, mock_retrieve):
+        doc = Document(page_content="Policy content", metadata={"source": "policy.pdf", "page": 2})
+        mock_retrieve.return_value = [(doc, 0.9)]
+        mock_model = MagicMock()
+        mock_model.stream.return_value = [Message("Partial "), Message("answer [1]")]
+
+        with patch.object(malaria_rag.model_module, "get_model", return_value=mock_model):
+            events = list(malaria_rag.stream_answer_and_sources("What is malaria?"))
+
+        tokens = [event["text"] for event in events if event["type"] == "token"]
+        final_event = events[-1]
+        self.assertEqual(tokens, ["Partial ", "answer [1]"])
+        self.assertEqual(final_event["type"], "done")
+        self.assertEqual(final_event["answer"], "Partial answer [1]")
+        self.assertEqual(final_event["sources"][0]["document"], "policy.pdf")
     
     def test_extract_page_number_with_page_key(self):
         """Test page number extraction with 'page' metadata key."""
@@ -208,6 +225,25 @@ class APITests(unittest.TestCase):
         data = json.loads(response.data)
         self.assertIn("answer", data)
         self.assertIn("sources", data)
+
+    @patch('malaria_rag.stream_answer_and_sources')
+    def test_chat_stream_endpoint_returns_incremental_events(self, mock_stream):
+        mock_stream.return_value = iter([
+            {"type": "token", "text": "Policy-based "},
+            {"type": "token", "text": "answer."},
+            {"type": "done", "answer": "Policy-based answer.", "sources": [], "snippets": []},
+        ])
+
+        response = self.client.post(
+            "/chat/stream",
+            data=json.dumps({"question": "What is malaria?"}),
+            content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        events = [json.loads(line) for line in response.data.decode().splitlines()]
+        self.assertEqual([event["type"] for event in events], ["token", "token", "done"])
+        self.assertEqual("".join(event.get("text", "") for event in events), "Policy-based answer.")
 
 
 class IntegrationTests(unittest.TestCase):

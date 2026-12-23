@@ -6,6 +6,7 @@ and a simple answer API used by the Flask backend.
 from typing import List, Tuple
 import re
 import time
+import logging
 
 from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -20,6 +21,7 @@ REFUSE_TEMPLATE = (
     "I can only answer questions using the provided policy documents. "
     "If the answer is not supported by those documents, I will say so."
 )
+logger = logging.getLogger(__name__)
 
 
 def _extract_page_number(doc: Document):
@@ -100,6 +102,89 @@ def clean_answer_text(text: str) -> str:
     return cleaned.strip()
 
 
+def _build_messages(question: str, docs: List[Document]):
+    context_text = build_context_text(docs)
+    system = SystemMessage(content=(
+        "You are an assistant that answers questions using ONLY the provided context. "
+        "If the answer cannot be found in the context, reply: 'I don't know based on the provided policies.' "
+        "Write a concise answer paragraph and include inline citations in the form [n] where relevant. "
+        "Also provide a separate citations section through the structured source metadata."))
+
+    human = HumanMessage(content=(
+        f"Context:\n{context_text}\n\nQuestion: {question}\n\n"
+        "Provide a short answer paragraph with inline citations like [1] where the answer is supported by the context. "
+        "Do not add a separate citations list in the answer text."))
+    return [system, human]
+
+
+def stream_answer_and_sources(question: str, top_k: int = TOP_K, max_tokens: int = 512):
+    """Yield response status, generated text chunks, and final source metadata."""
+    start = time.time()
+    yield {"type": "status", "message": "Searching reference documents"}
+
+    try:
+        results = retrieve_docs_with_scores(question, k=top_k)
+        docs = [result[0] for result in results]
+        sources = format_sources(docs)
+        snippets = [doc.page_content[:500] for doc in docs]
+
+        if not docs:
+            answer = REFUSE_TEMPLATE
+            yield {"type": "token", "text": answer}
+            yield {
+                "type": "done",
+                "answer": answer,
+                "sources": [],
+                "snippets": [],
+                "latency_ms": int((time.time() - start) * 1000),
+            }
+            return
+
+        yield {"type": "status", "message": "Preparing a policy-based response"}
+        chat_model = model_module.get_model()
+        answer_parts = []
+
+        for chunk in chat_model.stream(_build_messages(question, docs)):
+            content = chunk.content
+            if isinstance(content, str):
+                text = content
+            elif isinstance(content, list):
+                text = "".join(
+                    item.get("text", "") for item in content
+                    if isinstance(item, dict) and item.get("type") == "text"
+                )
+            else:
+                text = ""
+
+            if text:
+                answer_parts.append(text)
+                yield {"type": "token", "text": text}
+
+        answer = clean_answer_text("".join(answer_parts))
+        if not answer:
+            yield {
+                "type": "error",
+                "message": "The model returned no answer text. Please try again.",
+                "sources": sources,
+                "snippets": snippets,
+            }
+            return
+
+        yield {
+            "type": "done",
+            "answer": answer,
+            "sources": sources,
+            "snippets": snippets,
+            "latency_ms": int((time.time() - start) * 1000),
+        }
+    except Exception:
+        logger.exception("Streaming chat request failed")
+        yield {
+            "type": "error",
+            "message": "The policy response could not be completed. Please try again.",
+        }
+
+
 def answer_and_sources(question: str, top_k: int = TOP_K, max_tokens: int = 512) -> dict:
     """Answer a question using retrieval augmented generation.
 
@@ -112,22 +197,9 @@ def answer_and_sources(question: str, top_k: int = TOP_K, max_tokens: int = 512)
     if not docs:
         return {"answer": REFUSE_TEMPLATE, "sources": [], "snippets": [], "latency_ms": int((time.time()-start)*1000)}
 
-    context_text = build_context_text(docs)
-
-    system = SystemMessage(content=(
-        "You are an assistant that answers questions using ONLY the provided context. "
-        "If the answer cannot be found in the context, reply: 'I don't know based on the provided policies.' "
-        "Write a concise answer paragraph and include inline citations in the form [n] where relevant. "
-        "Also provide a separate citations section through the structured source metadata."))
-
-    human = HumanMessage(content=(
-        f"Context:\n{context_text}\n\nQuestion: {question}\n\n"
-        "Provide a short answer paragraph with inline citations like [1] where the answer is supported by the context. "
-        "Do not add a separate citations list in the answer text."))
-
     chat_model = model_module.get_model()
     try:
-        response = chat_model.invoke([system, human])
+        response = chat_model.invoke(_build_messages(question, docs))
         text = clean_answer_text(response.content)
     except Exception as e:
         text = f"Error invoking model: {e}"
