@@ -99,6 +99,16 @@ class StreamlitClientTests(unittest.TestCase):
 class MalariaRAGTests(unittest.TestCase):
     """Tests for core RAG functionality."""
 
+    def test_generation_prompt_requires_policy_context_and_clarification(self):
+        doc = Document(page_content="Policy excerpt", metadata={"source": "policy.pdf"})
+
+        messages = malaria_rag._build_messages("What is the treatment?", [doc])
+        system_prompt = messages[0].content
+
+        self.assertIn("ONLY with information explicitly supported", system_prompt)
+        self.assertIn("Do not use outside knowledge", system_prompt)
+        self.assertIn("ask the user to clarify or narrow the question", system_prompt)
+
     @patch('malaria_rag.retrieve_docs_with_scores')
     def test_answer_and_sources_returns_fields_in_requested_order(self, mock_retrieve):
         """Test that the API payload is ordered as answer, snippets, sources, latency_ms."""
@@ -252,7 +262,9 @@ class IntegrationTests(unittest.TestCase):
     def test_refusal_template_exists(self):
         """Test that refusal template is defined."""
         self.assertIsNotNone(malaria_rag.REFUSE_TEMPLATE)
-        self.assertIn("policy documents", malaria_rag.REFUSE_TEMPLATE)
+        self.assertIn("provided malaria policies", malaria_rag.REFUSE_TEMPLATE)
+        self.assertIn("adequate context", malaria_rag.REFUSE_TEMPLATE)
+        self.assertIn("clarify", malaria_rag.REFUSE_TEMPLATE)
     
     def test_top_k_configuration(self):
         """Test that TOP_K configuration is set."""

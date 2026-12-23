@@ -16,6 +16,7 @@ Live application: https://malariarag-production.up.railway.app/
 - Context-constrained LLM responses through OpenRouter
 - Flask `/health` and `/chat` endpoints
 - React chat interface served by Flask
+- Installable home-screen app with offline shell support and user-confirmed updates
 - Automated tests and GitHub Actions deployment to Railway
 
 ## Requirements
@@ -75,6 +76,12 @@ npm start
 ```
 
 The development UI runs at `http://localhost:3000` and proxies API requests to Flask on port 5000.
+
+## Install on a Device
+
+Open the deployed application over HTTPS on a supported mobile browser. Android browsers that support installation show an **Install** prompt in the app. On iPhone or iPad, open the site in Safari, tap **Share**, then choose **Add to Home Screen**.
+
+When a new version is deployed, the app checks for updated static files and offers an **Update now** action. Accepting it activates the new version and reloads the app. Chat and health API requests are not cached.
 
 The optional Streamlit client is not installed by the default Railway/API dependency set. To use it locally, install Streamlit separately:
 

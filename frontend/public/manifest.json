@@ -1,0 +1,19 @@
+{
+  "name": "Malaria Policy Reference | Malawi Ministry of Health",
+  "short_name": "Malaria Policy",
+  "description": "Malawi Ministry of Health malaria policy and programme reference.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f6f1",
+  "theme_color": "#174e3a",
+  "icons": [
+    {
+      "src": "app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

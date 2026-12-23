@@ -18,8 +18,8 @@ import model as model_module
 # Configuration
 TOP_K = 4
 REFUSE_TEMPLATE = (
-    "I can only answer questions using the provided policy documents. "
-    "If the answer is not supported by those documents, I will say so."
+    "I don't have adequate context in the provided malaria policies to answer this question accurately. "
+    "Please clarify what information you need, such as the treatment, population, or situation."
 )
 logger = logging.getLogger(__name__)
 
@@ -105,10 +105,13 @@ def clean_answer_text(text: str) -> str:
 def _build_messages(question: str, docs: List[Document]):
     context_text = build_context_text(docs)
     system = SystemMessage(content=(
-        "You are an assistant that answers questions using ONLY the provided context. "
-        "If the answer cannot be found in the context, reply: 'I don't know based on the provided policies.' "
-        "Write a concise answer paragraph and include inline citations in the form [n] where relevant. "
-        "Also provide a separate citations section through the structured source metadata."))
+        "You are a malaria policy reference assistant. Answer ONLY with information explicitly supported by the provided context. "
+        "Do not use outside knowledge, guess, or fill gaps with assumptions. "
+        "If the context does not adequately answer the question, clearly say: 'I don't have adequate context in the provided malaria policies to answer this accurately.' "
+        "Then ask the user to clarify or narrow the question, for example by specifying the treatment, population, or situation. "
+        "For multi-part questions, answer supported parts and clearly identify which parts lack adequate context; ask for clarification about those parts. "
+        "Write concise answers and include inline citations in the form [n] for supported claims. "
+        "Do not add a separate citations list; source metadata is displayed separately."))
 
     human = HumanMessage(content=(
         f"Context:\n{context_text}\n\nQuestion: {question}\n\n"

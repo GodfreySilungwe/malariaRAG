@@ -26,14 +26,14 @@
 
 .flag-stripe {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   height: 5px;
+  width: 100%;
   flex: 0 0 5px;
 }
 
-.flag-stripe span:nth-child(1) { background: var(--white); }
-.flag-stripe span:nth-child(2) { background: var(--red); }
-.flag-stripe span:nth-child(3) { background: var(--forest); }
+.flag-stripe span:nth-child(1) { background: var(--red); }
+.flag-stripe span:nth-child(2) { background: var(--forest); }
 
 .institution-header {
   position: relative;
@@ -312,6 +312,81 @@
 }
 
 .new-question-button:disabled { opacity: 0.48; cursor: default; }
+
+.device-banner,
+.update-banner {
+  min-height: 58px;
+  padding: 10px clamp(16px, 3vw, 38px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #d5e4d8;
+  background: #f0f7f1;
+  color: #234b36;
+}
+
+.device-banner-mark {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid #bed3c2;
+  background: #fff;
+  color: var(--forest);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.device-banner-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.device-banner-copy strong { font-size: 12px; }
+.device-banner-copy > span { color: #617267; }
+.device-banner-copy .install-help { color: #315b42; font-weight: 650; }
+
+.device-banner-action,
+.update-banner button {
+  min-height: 34px;
+  padding: 0 12px;
+  flex: 0 0 auto;
+  border: 1px solid var(--forest);
+  background: var(--forest);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.device-banner-action:hover,
+.update-banner button:hover { background: var(--forest-dark); }
+
+.device-banner-dismiss {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #51685a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 21px;
+}
+
+.update-banner {
+  min-height: 48px;
+  justify-content: space-between;
+  background: #f5f8f4;
+  font-size: 12px;
+}
 
 .conversation-toolbar {
   min-height: 43px;
@@ -755,11 +830,22 @@ input:focus-visible {
   .document-detail { font-size: 9px; }
   .library-footnote { display: none; }
   .reference-panel { height: auto; min-height: 0; flex: 1 1 0; }
-  .panel-heading { min-height: auto; align-items: flex-start; padding: 19px 16px 16px; gap: 10px; }
-  .panel-heading h1 { max-width: 320px; font-size: 25px; }
+  .panel-heading { min-height: 0; align-items: center; justify-content: flex-end; padding: 5px 12px; gap: 0; }
+  .panel-heading-copy { display: block; min-width: 0; flex: 1; }
+  .panel-heading-copy .section-kicker,
+  .panel-description { display: none; }
+  .panel-heading h1 { max-width: none; margin: 0; font-family: inherit; font-size: 11px; line-height: 1.35; font-weight: 750; }
   .panel-description { font-size: 11px; }
   .new-question-button { width: 36px; height: 36px; min-width: 36px; padding: 0; }
   .new-question-button span:last-child { display: none; }
+  .device-banner,
+  .update-banner { min-height: 54px; padding: 8px 11px; gap: 8px; }
+  .device-banner-mark { width: 26px; height: 26px; }
+  .device-banner-copy { font-size: 9px; }
+  .device-banner-copy strong { font-size: 10px; }
+  .device-banner-action,
+  .update-banner button { min-height: 32px; padding: 0 8px; font-size: 9px; }
+  .device-banner-dismiss { width: 24px; height: 28px; }
   .conversation-toolbar { min-height: 40px; padding: 0 16px; font-size: 8px; }
   .excerpt-toggle { font-size: 9px; }
   .welcome-state { padding: 35px 16px 28px; }

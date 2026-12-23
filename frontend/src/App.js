@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import './App.css';
+import registerServiceWorker from './registerServiceWorker';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -10,6 +11,13 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [backendHealth, setBackendHealth] = useState('checking');
   const [showSourceExcerpts, setShowSourceExcerpts] = useState(true);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const [installDismissed, setInstallDismissed] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [isAppleMobile, setIsAppleMobile] = useState(false);
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
+  const [waitingUpdate, setWaitingUpdate] = useState(null);
   const messagesEndRef = useRef(null);
   const messageSequence = useRef(0);
 
@@ -52,6 +60,55 @@ function App() {
     const interval = setInterval(checkHealth, 30000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
+    const appleMobile = /iphone|ipad|ipod/i.test(window.navigator.userAgent)
+      || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+    const mobileDevice = appleMobile || /android/i.test(window.navigator.userAgent);
+    setIsInstalled(standalone);
+    setIsAppleMobile(appleMobile);
+    setIsMobileDevice(mobileDevice);
+
+    const onInstallAvailable = (event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    const onInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      setShowInstallHelp(false);
+    };
+
+    window.addEventListener('beforeinstallprompt', onInstallAvailable);
+    window.addEventListener('appinstalled', onInstalled);
+    const unregisterListeners = registerServiceWorker(setWaitingUpdate);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onInstallAvailable);
+      window.removeEventListener('appinstalled', onInstalled);
+      unregisterListeners();
+    };
+  }, []);
+
+  const handleInstall = async () => {
+    if (!installPrompt) {
+      setShowInstallHelp((visible) => !visible);
+      return;
+    }
+
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') setIsInstalled(true);
+    setInstallPrompt(null);
+  };
+
+  const applyUpdate = () => {
+    if (!waitingUpdate?.waiting) return;
+    navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+    waitingUpdate.waiting.postMessage({ type: 'SKIP_WAITING' });
+  };
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -165,7 +222,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <div className="flag-stripe" aria-hidden="true"><span /><span /><span /></div>
+      <div className="flag-stripe" aria-hidden="true"><span /><span /></div>
       <header className="institution-header">
         <div className="header-left-brand">
           <img
@@ -191,6 +248,41 @@ function App() {
         </div>
       </header>
 
+      {!isInstalled && !installDismissed && (installPrompt || isMobileDevice) && (
+        <div className="device-banner" role="status">
+          <span className="device-banner-mark" aria-hidden="true">+</span>
+          <div className="device-banner-copy">
+            <strong>Keep malaria guidance close at hand</strong>
+            <span>Install this reference on your device for quick access.</span>
+            {showInstallHelp && isAppleMobile && (
+              <span className="install-help">In Safari, tap Share, then choose “Add to Home Screen”.</span>
+            )}
+            {showInstallHelp && !isAppleMobile && isMobileDevice && (
+              <span className="install-help">Open the browser menu and choose “Install app” or “Add to Home screen”.</span>
+            )}
+          </div>
+          <button className="device-banner-action" type="button" onClick={handleInstall}>
+            {installPrompt ? 'Install' : showInstallHelp ? 'Hide steps' : 'How to add'}
+          </button>
+          <button
+            className="device-banner-dismiss"
+            type="button"
+            onClick={() => setInstallDismissed(true)}
+            aria-label="Dismiss install suggestion"
+            title="Dismiss"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {waitingUpdate && (
+        <div className="update-banner" role="status">
+          <span>A newer version of the reference is ready.</span>
+          <button type="button" onClick={applyUpdate}>Update now</button>
+        </div>
+      )}
+
       <main className="workspace">
         <aside className="library-panel" aria-label="Malaria policy document collection">
           <div className="library-heading">
@@ -214,10 +306,10 @@ function App() {
 
         <section className="reference-panel" aria-label="Malaria policy reference">
           <div className="panel-heading">
-            <div>
+            <div className="panel-heading-copy">
               <p className="section-kicker">MALARIA POLICY REFERENCE</p>
-              <h1>Find guidance in the documents</h1>
-              <p className="panel-description">Ask about treatment, prevention, diagnosis, or malaria programme guidance.</p>
+              <h1>AI - Powered Digital Policy Dissemination</h1>
+              <p className="panel-description">Find malaria guidance on treatment, prevention, diagnosis, and programme policy.</p>
             </div>
             <button className="new-question-button" type="button" onClick={handleClear} disabled={!messages.length && !input}>
               <span aria-hidden="true">+</span>
