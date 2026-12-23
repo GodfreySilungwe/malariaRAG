@@ -26,7 +26,7 @@ class ChatModel(ChatOpenAI):
             **kwargs
         )
 
-def get_model(model_name: str = "inclusionai/ling-3.0-flash-vl:free") -> ChatModel:
+def get_model(model_name: Optional[str] = None) -> ChatModel:
     """
     Gets a reference to a model
     
@@ -35,6 +35,9 @@ def get_model(model_name: str = "inclusionai/ling-3.0-flash-vl:free") -> ChatMod
     :return: the model
     :rtype: ChatModel
     """
+    model_name = model_name or os.getenv(
+        "OPENROUTER_MODEL"
+    )
     return ChatModel(
         model_name=model_name,
         max_tokens=512,
