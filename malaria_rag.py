@@ -143,7 +143,7 @@ def answer_and_sources(question: str, top_k: int = TOP_K, max_tokens: int = 512)
 
 
 if __name__ == "__main__":
-    # basic local demo
+    # basic local demos
     q = "What is the recommended treatment for uncomplicated malaria in adults?"
     out = answer_and_sources(q)
     print(out)
