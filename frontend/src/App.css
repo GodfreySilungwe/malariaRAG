@@ -753,18 +753,6 @@
   font-size: 11px;
 }
 
-.page-footer {
-  min-height: 37px;
-  flex: 0 0 auto;
-  padding: 8px clamp(20px, 4vw, 58px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: #718078;
-  font-size: 9px;
-}
-
 .visually-hidden {
   width: 1px;
   height: 1px;
@@ -863,7 +851,6 @@ input:focus-visible {
   .question-form input { height: 35px; font-size: 12px; }
   .submit-question { width: 35px; height: 35px; }
   .guidance-note { font-size: 8px; }
-  .page-footer { padding: 6px 12px; font-size: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -423,10 +423,6 @@ function App() {
           </div>
         </section>
       </main>
-      <footer className="page-footer">
-        <span>Malawi · Ministry of Health</span>
-        <span>Malaria policy and programme reference</span>
-      </footer>
     </div>
   );
 }
